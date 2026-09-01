@@ -46,30 +46,44 @@ class DetallesrequisicioneController extends Controller
     {
         $detallesrequisicione = new Detallesrequisicione();
 
-        $bos = Bo::pluck('descripcion', 'id');
+        // Se mantiene por si posteriormente se utiliza en el formulario
+        // $bos = Bo::pluck('descripcion', 'id');
 
-        $requisiciones = Requisicione::pluck('concepto', 'id');
+        // Actualmente no se utiliza en el formulario
+        // $requisiciones = Requisicione::pluck('concepto', 'id');
+
         $financiamientos = Financiamiento::pluck('nombre', 'id');
-
 
         $requisicion_id = session('requisicion');
         $requisicion = Requisicione::find($requisicion_id);
         $unidadadministrativa_id = $requisicion->unidadadministrativa_id;
 
-        //Obtener el id de la unidad adminsitrativa
+        // Obtener el id de la unidad administrativa
 
-        //Agregar BOS qeu dependa de la unidad administrativa que esta solicitando la requisicion
+        // Agregar BOs que dependan de la unidad administrativa
+        // que está solicitando la requisición
+
         $detallesbos = DB::table('bos')
-        ->join('productoscps', 'bos.producto_id', '=', 'productoscps.producto_id') 
-        ->join('clasificadorpresupuestarios', 'clasificadorpresupuestarios.id', '=', 'productoscps.clasificadorp_id')
-        ->join('ejecuciones', 'ejecuciones.clasificadorpresupuestario', '=', 'clasificadorpresupuestarios.cuenta')
-        //->where('ejecuciones.unidadadministrativa_id',$unidadadministrativa_id)
-        ->select('bos.descripcion', 'bos.id')
-        ->orderBy('bos.descripcion', 'ASC')
-        ->pluck('bos.descripcion', 'bos.id'); 
-           //Fin de agregar bos
+            ->join('productoscps', 'bos.producto_id', '=', 'productoscps.producto_id')
+            ->join('clasificadorpresupuestarios', 'clasificadorpresupuestarios.id', '=', 'productoscps.clasificadorp_id')
+            ->join('ejecuciones', 'ejecuciones.clasificadorpresupuestario', '=', 'clasificadorpresupuestarios.cuenta')
+            ->where('ejecuciones.unidadadministrativa_id', $unidadadministrativa_id)
+            ->select('bos.descripcion', 'bos.id')
+            ->orderBy('bos.descripcion', 'ASC')
+            ->distinct()
+            ->pluck('bos.descripcion', 'bos.id');
 
-        return view('detallesrequisicione.create', compact('financiamientos', 'detallesrequisicione', 'bos', 'requisiciones', 'detallesbos'));
+        // Fin de agregar BOs
+
+
+        return view('detallesrequisicione.create',
+            compact(
+                'financiamientos',
+                'detallesrequisicione',
+                // 'requisiciones',
+                'detallesbos'
+            )
+        );
     }
 
     /**
