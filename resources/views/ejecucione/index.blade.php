@@ -123,19 +123,19 @@
 
                              <div class="float-right">
 
-                                <a href="{{ route('ejecuciones.showdpp12') }}" class="btn btn-primary btn-sm float-right"  data-placement="left">
+                                <a href="https://reportes.siganz.gobanz/" target='_blank' class="btn btn-primary btn-sm float-right"  data-placement="left">
                                   {{ __('Reporte DPP12') }} 
                                 </a>
 
-                                <a href="{{ route('ejecuciones.showdpp10') }}" class="btn btn-primary btn-sm float-right"  data-placement="left">
+                                <a href="https://reportes.siganz.gobanz/" target='_blank' class="btn btn-primary btn-sm float-right"  data-placement="left">
                                   {{ __('Reporte DPP10') }} 
                                 </a>
 
-                                <a href="{{ route('ejecuciones.showdpp09') }}" class="btn btn-primary btn-sm float-right"  data-placement="left">
+                                <a href="https://reportes.siganz.gobanz/" target='_blank' class="btn btn-primary btn-sm float-right"  data-placement="left">
                                   {{ __('Reporte DPP09') }} 
                                 </a>
 
-                                <a href="{{ route('ejecuciones.showdpp06') }}" class="btn btn-primary btn-sm float-right"  data-placement="left">
+                                <a href="https://reportes.siganz.gobanz/" target='_blank' class="btn btn-primary btn-sm float-right"  data-placement="left">
                                   {{ __('Reporte DPP06') }} 
                                 </a>   
 
