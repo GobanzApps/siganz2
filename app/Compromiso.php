@@ -54,7 +54,7 @@ class Compromiso extends Model
      *
      * @var array
      */
-    protected $fillable = ['unidadadministrativa_id','tipocompromiso_id','ncompromiso','beneficiario_id','montocompromiso','status','documento','fechaanulacion','precompromiso_id','compra_id','ayuda_id', 'created_at','usuario_id'];
+    protected $fillable = ['unidadadministrativa_id','tipocompromiso_id','ncompromiso','beneficiario_id','montocompromiso' => 'float', 'monto_ajustes'  => 'float','status','documento','fechaanulacion','precompromiso_id','compra_id','ayuda_id', 'created_at','usuario_id'];
 
 
     /**
@@ -127,5 +127,9 @@ class Compromiso extends Model
         return $this->hasOne('App\Models\User', 'id', 'usuario_id');
     }
 
+    public function getMontoVigenteAttribute()
+    {
+        return $this->montocompromiso + $this->monto_ajustes;
+    }
 
 }

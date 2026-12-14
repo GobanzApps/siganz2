@@ -345,7 +345,6 @@ class OrdenpagoController extends Controller
     //
     public function pdf($id)
     {
-       // $compromiso = Compromiso::find($id);
        $ordenpago = Ordenpago::find($id);
 
        $compromiso = Compromiso::find($ordenpago->compromiso_id);
@@ -359,35 +358,45 @@ class OrdenpagoController extends Controller
 
        $suma_retenciones = $detalleretenciones->sum('montoneto');
        
-      // $detallescompromisos = Detallescompromiso::where('compromiso_id','=', $compromiso->id)->get();
        $detallescompromisos = Detallescompromiso::where('compromiso_id', $compromiso->id)
        ->join('ejecuciones', 'ejecuciones.id', '=', 'detallescompromisos.ejecucion_id') 
        ->join('clasificadorpresupuestarios', 'clasificadorpresupuestarios.cuenta', '=', 'ejecuciones.clasificadorpresupuestario')
        ->orderBy('clasificadorpresupuestarios.cuenta','ASC')
        ->get();
 
-       $totalcompromiso = $detallescompromisos->sum('montocompromiso');
+       // --- NUEVO: CALCULAMOS EL MONTO LEGAL (ORIGINAL) PARA EL PDF ---
+       $totalcompromiso = 0; 
+       foreach($detallescompromisos as $rows){
+           $ajustes = DB::table('detallesajustes')
+               ->join('ajustescompromisos', 'detallesajustes.ajustes_id', '=', 'ajustescompromisos.id')
+               ->where('detallesajustes.ejecucion_id', $rows->ejecucion_id)
+               ->where('ajustescompromisos.compromiso_id', $compromiso->id)
+               ->where('ajustescompromisos.status', 'PR')
+               ->select('ajustescompromisos.tipo', 'detallesajustes.montoajuste')
+               ->get();
+
+           $total_ajuste_partida = 0;
+           foreach($ajustes as $aj) {
+               if($aj->tipo == 1) { $total_ajuste_partida += $aj->montoajuste; } 
+               else { $total_ajuste_partida -= $aj->montoajuste; }
+           }
+           
+           // El monto original es el monto actual (vigente) menos el ajuste
+           $rows->monto_original = $rows->montocompromiso - $total_ajuste_partida;
+           $totalcompromiso += $rows->monto_original;
+       }
+       // -------------------------------------------------------------
 
        $datos = array();
-           $ejercicio ='';
-
-          /* $rs_ejecucion = Ejecucione::find($compromiso->detallescompromisos->ejecucion_id);
-           $meta =  $rs_ejecucion->meta_id;
-           $ejercicio_id =$rs_ejecucion->ejercicio_id;
-           $rs_ejercicio = Ejercicio::find($ejercicio_id);
-           $nombre_ejercicio = $rs_ejercicio->ejercicioejecucion;*/
+       $ejercicio ='';
 
        if($compromiso->precompromiso_id != NULL){
            $concepto = $compromiso->precompromiso->concepto;
-
-          // $ejercicio = $compromiso->precompromiso->detallesprecompromiso->ejecucione->ejercicio->ejercicioejecucion;
        }
        elseif($compromiso->ayuda_id != NULL){
            $concepto = $compromiso->ayudassociale->concepto;
-         //  $ejercicio = $compromiso->ayudassociale->detallesayuda->ejecucione->ejercicio->ejercicioejecucion;
        }
        elseif($compromiso->compra_id != NULL){
-
            $compra_id = $compromiso->compra_id;
            $rs_compra = Compra::find($compra_id);
            $analisis_id = $rs_compra->analisis_id;
@@ -395,15 +404,13 @@ class OrdenpagoController extends Controller
            $requisicion_id = $rs_analisis->requisicion_id;
            $rs_requisicion = Requisicione::find($requisicion_id);
            $concepto = $rs_requisicion->concepto;
-        //   $ejercicio = $compromiso->compra->comprascps->ejecucione->ejercicio->ejercicioejecucion;
-
        }
+       
        foreach($detallescompromisos as $rows){
            //Obtener la denominacion a partir de la cuenta
            $ejecucion = Ejecucione::find($rows->ejecucion_id);
            $cuenta = Clasificadorpresupuestario::where('cuenta', $ejecucion->clasificadorpresupuestario)->first();
            $datos = Arr::add($datos, $rows->ejecucion_id, $cuenta->denominacion);
-
        }
 
        $status=null;
@@ -424,56 +431,26 @@ class OrdenpagoController extends Controller
            $status='RESERVADO';
        }
 
+       // --- NUEVO: ASIGNAMOS LAS PARTIDAS Y LA SUMA DIRECTAMENTE ---
+       $partidas = $detallescompromisos; 
+       $suma_partidas = $totalcompromiso; 
 
-
-       if($compromiso->precompromiso_id != NULL){
-           $partidas = Detallesprecompromiso::where('precompromiso_id',$compromiso->precompromiso_id)
-           ->join('ejecuciones', 'ejecuciones.id', '=', 'detallesprecompromisos.ejecucion_id')
-           ->select('ejecuciones.meta_id', 'ejecuciones.clasificadorpresupuestario', 'detallesprecompromisos.financiamiento', 'detallesprecompromisos.montocompromiso')
-           ->get();
-           
-           $suma_partidas = $partidas->sum('montocompromiso');
-          // $partidas = Ejecucione::find($repartidas->ejecucion_id);
-
-       }
-       elseif($compromiso->ayuda_id != NULL){
-           $partidas = Detallesayuda::where('ayuda_id',$compromiso->ayuda_id)
-           ->join('ejecuciones', 'ejecuciones.id', '=', 'detallesayudas.ejecucion_id')
-           ->select('ejecuciones.meta_id', 'ejecuciones.clasificadorpresupuestario', 'detallesayudas.financiamiento', 'detallesayudas.montocompromiso')
-           ->get();
-
-           $suma_partidas = $partidas->sum('montocompromiso');
-           //$partidas = Ejecucione::find($detpartidas->ejecucion_id);
-
-       }
-       elseif($compromiso->compra_id != NULL){
-         /*************
-          * *************
-          * *********        
-          *     CHEQUEAR ESTA AREA QUE ESTE BIEN ESTOS VALORES DEBIERA 
-          * 
-          * 
-          *  JALARLOS DESDE LA ORDEN DE COMPRA CP *************** */
-         //  $partidas = DB::table('requidetclaspres')->where('requisicion_id', $compromiso->compra->analisi->requisicione->id)->select('meta_id', 'claspres')->get();
-           $partidas = Comprascp::where('compra_id',$compromiso->compra_id)
-           ->join('ejecuciones', 'ejecuciones.id', '=', 'comprascps.ejecucion_id')
-           ->select('ejecuciones.meta_id', 'ejecuciones.clasificadorpresupuestario', 'comprascps.financiamiento', 'comprascps.monto')
-           ->get();
-
-
-
-           $suma_partidas = $partidas->sum('monto');
-
-           //  $suma_partidas = $partidas->sum('montocompromiso');
-          // $suma_partidas = 0;
-       }
-
-       //$montoletras = numerosAletras($ordenpago->montoneto,'nominal',2,'CENTIMOS','BOLIVARES');
-       $pdf = PDF::loadView('ordenpago.pdf', ['suma_retenciones'=>$suma_retenciones,'suma_partidas'=>$suma_partidas,'detalleretenciones'=>$detalleretenciones, 'partidas'=>$partidas, 'ordenpago'=>$ordenpago, 'compromiso'=>$compromiso, 'detallescompromisos'=>$detallescompromisos, 'datos'=>$datos, 'totalcompromiso'=>$totalcompromiso, 'concepto'=>$concepto, 'status'=> $status]);
+       $pdf = PDF::loadView('ordenpago.pdf', [
+           'suma_retenciones'=>$suma_retenciones,
+           'suma_partidas'=>$suma_partidas,
+           'detalleretenciones'=>$detalleretenciones, 
+           'partidas'=>$partidas, 
+           'ordenpago'=>$ordenpago, 
+           'compromiso'=>$compromiso, 
+           'detallescompromisos'=>$detallescompromisos, 
+           'datos'=>$datos, 
+           'totalcompromiso'=>$totalcompromiso, 
+           'concepto'=>$concepto, 
+           'status'=> $status
+       ]);
+       
        $pdf->setPaper('letter', 'portrait');
        return $pdf->stream();
-      // return $pdf->download();
-
     }
 
         /**
@@ -532,32 +509,51 @@ class OrdenpagoController extends Controller
         $ordenpago = new Ordenpago();
         $compromiso = Compromiso::find($compromiso_id);
 
+        // CALCULAMOS EL MONTO ORIGINAL LEGAL (Monto vigente + Ajustes)
+        $monto_original_total = 0;
+        foreach($compromiso->detallescompromisos as $detalle) {
+            $ajustes = DB::table('detallesajustes')
+                ->join('ajustescompromisos', 'detallesajustes.ajustes_id', '=', 'ajustescompromisos.id')
+                ->where('detallesajustes.ejecucion_id', $detalle->ejecucion_id)
+                ->where('ajustescompromisos.compromiso_id', $compromiso->id)
+                ->where('ajustescompromisos.status', 'PR')
+                ->select('ajustescompromisos.tipo', 'detallesajustes.montoajuste')
+                ->get();
+
+            $total_ajuste_partida = 0;
+            foreach($ajustes as $aj) {
+                if($aj->tipo == 1) { $total_ajuste_partida += $aj->montoajuste; } 
+                else { $total_ajuste_partida -= $aj->montoajuste; }
+            }
+            // El monto legal es el vigente menos el ajuste
+            $monto_original_total += ($detalle->montocompromiso - $total_ajuste_partida);
+        }
+
+        // Asignamos el monto legal (original) a la Orden de Pago
         if($compromiso->precompromiso_id != NULL){
             $ordenpago->montoexento = 0;
             $ordenpago->montoiva = 0;
-            $ordenpago->montobase = $compromiso->precompromiso->montototal;
-            $ordenpago->montoneto = $compromiso->precompromiso->montototal;
+            $ordenpago->montobase = $monto_original_total;
+            $ordenpago->montoneto = $monto_original_total;
         }
         elseif($compromiso->ayuda_id != NULL){
             $ordenpago->montoexento = 0;
             $ordenpago->montoiva = 0;
-            $ordenpago->montobase = $compromiso->ayudassociale->montototal;
-            $ordenpago->montoneto = $compromiso->ayudassociale->montototal;
+            $ordenpago->montobase = $monto_original_total;
+            $ordenpago->montoneto = $monto_original_total;
         }
         elseif($compromiso->compra_id != NULL){
+            // Para compras, usamos la lógica original (no llevan ajustes)
             $ordenpago->montobase = $compromiso->compra->montobase;
             $ordenpago->montoiva = $compromiso->compra->montoiva;
             $ordenpago->montoneto = $compromiso->compra->montototal;
+            
             $detalles_analisis = Detallesanalisi::where('analisis_id', $compromiso->compra->analisi->id)->get();
-
-        foreach($detalles_analisis as $row){
-            if ($row->iva == 0) {
-                $ordenpago->montoexento += $row->subtotal;
-            } else {
-
+            foreach($detalles_analisis as $row){
+                if ($row->iva == 0) {
+                    $ordenpago->montoexento += $row->subtotal;
+                }
             }
-        }
-
         }
 
         return view('ordenpago.agregarordenpago', compact('compromiso', 'ordenpago'));
